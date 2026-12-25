@@ -7,11 +7,17 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+
+const NAME_REGEX =
+  /^[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі][A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s\-']*$/;
+const PHONE_REGEX = /^\+?[0-9\s\-()]{7,20}$/;
+const NATIONAL_ID_REGEX = /^\d{12}$/;
 
 export class CreatePatientDto {
   @IsString()
@@ -26,22 +32,36 @@ export class CreatePatientDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @Matches(NATIONAL_ID_REGEX, {
+    message: 'ИИН должен состоять ровно из 12 цифр.',
+  })
   nationalId?: string;
 
   @IsString()
-  @MinLength(1)
+  @MinLength(2, { message: 'Фамилия должна содержать не менее 2 символов.' })
   @MaxLength(100)
+  @Matches(NAME_REGEX, {
+    message:
+      'Фамилия может содержать только буквы (кириллица, казахские буквы, латиница), пробел, дефис и апостроф.',
+  })
   lastName: string;
 
   @IsString()
-  @MinLength(1)
+  @MinLength(2, { message: 'Имя должно содержать не менее 2 символов.' })
   @MaxLength(100)
+  @Matches(NAME_REGEX, {
+    message:
+      'Имя может содержать только буквы (кириллица, казахские буквы, латиница), пробел, дефис и апостроф.',
+  })
   firstName: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(100)
+  @Matches(NAME_REGEX, {
+    message:
+      'Отчество может содержать только буквы (кириллица, казахские буквы, латиница), пробел, дефис и апостроф.',
+  })
   middleName?: string;
 
   @IsDateString()
@@ -52,7 +72,9 @@ export class CreatePatientDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @Matches(PHONE_REGEX, {
+    message: 'Укажите корректный номер телефона (7–20 символов, цифры, +, -, скобки).',
+  })
   phone?: string;
 
   @IsOptional()
@@ -120,12 +142,16 @@ export class CreatePatientDto {
 export class UpdatePatientDto {
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @Matches(NATIONAL_ID_REGEX, {
+    message: 'ИИН должен состоять ровно из 12 цифр.',
+  })
   nationalId?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @Matches(PHONE_REGEX, {
+    message: 'Укажите корректный номер телефона (7–20 символов, цифры, +, -, скобки).',
+  })
   phone?: string;
 
   @IsOptional()

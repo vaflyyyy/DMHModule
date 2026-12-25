@@ -45,12 +45,12 @@ Copy-Item C:\DCH\frontend\.env.example C:\DCH\frontend\.env
 ### 2. База данных и Prisma
 ```powershell
 cd C:\DCH\backend
-npm run prisma:generate
-npm run prisma:migrate -- --name init
+npx prisma generate
+npx prisma migrate deploy
 npm run prisma:seed
 ```
 
-> В `seed.ts` создаются **только синтетические учебные записи** (`doctor.demo@dch.local`, `admin.demo@dch.local`, `nurse.demo@dch.local`, тестовый пациент `DEMO-DS-0001`). Пароль для локальной разработки задаётся через `SEED_DEFAULT_PASSWORD` (по умолчанию в dev: `ChangeMe!Local2026`).
+> В `seed.ts` создаются **только синтетические учебные записи** (9 демо-сотрудников по ролям, 2 отделения, 5 палат, 20 коек, 25 вымышленных пациентов, 12 активных и 13 выписанных госпитализаций, назначения, наблюдения, списания и счета в `₸`). Пароль для демо-пользователей обязательно задаётся в `backend/.env` через переменную `SEED_DEFAULT_PASSWORD`.
 
 ### 3. Запуск Backend
 ```powershell

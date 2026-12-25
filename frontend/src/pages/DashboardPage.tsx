@@ -135,7 +135,7 @@ export function DashboardPage() {
           </div>
           <span className="kpi-meta">
             {overview
-              ? `${overview.clinical.doneExecutions} из ${overview.clinical.totalExecutions} отметок`
+              ? `${overview.clinical.doneExecutions} из ${overview.clinical.totalExecutions} плановых слотов (14 дн.)`
               : 'За 14 дней'}
           </span>
         </div>
@@ -151,7 +151,7 @@ export function DashboardPage() {
             </div>
           </div>
           <span className="kpi-meta">
-            Просрочено: {missedAlerts.length} · Отклонения: {vitalAlerts.length}
+            Просрочено сегодня: {missedAlerts.length} · Отклонения: {vitalAlerts.length}
           </span>
         </div>
       </div>

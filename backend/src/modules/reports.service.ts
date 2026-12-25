@@ -45,7 +45,7 @@ export class ReportsService {
       );
     }
 
-    const [departments, beds, admissions, executions, invoices, writeOffs] =
+    const [departments, beds, admissions, prescriptions, executions, invoices, writeOffs] =
       await Promise.all([
         this.prisma.department.findMany({
           where: departmentId ? { id: departmentId } : undefined,
@@ -72,12 +72,28 @@ export class ReportsService {
             dischargedAt: true,
           },
         }),
+        this.prisma.prescription.findMany({
+          where: {
+            status: { not: 'CANCELLED' },
+            startDate: { lte: toDate },
+            admission: departmentId ? { departmentId } : undefined,
+          },
+          select: {
+            id: true,
+            startDate: true,
+            endDate: true,
+            scheduledTimes: true,
+            frequencyPerDay: true,
+            status: true,
+          },
+        }),
         this.prisma.prescriptionExecution.findMany({
           where: {
             executedAt: { gte: fromDate, lte: toDate },
-            prescription: departmentId
-              ? { admission: { departmentId } }
-              : undefined,
+            prescription: {
+              status: { not: 'CANCELLED' },
+              admission: departmentId ? { departmentId } : undefined,
+            },
           },
           select: { status: true },
         }),
@@ -166,13 +182,44 @@ export class ReportsService {
           )
         : 0;
 
-    const totalExecutions = executions.length;
+    // Расчёт плановых назначений, срок которых уже наступил (без отменённых и будущих)
+    const effectiveNow = toDate < now ? toDate : now;
+    let plannedDueCount = 0;
+    for (const rx of prescriptions) {
+      const rxStart = rx.startDate > fromDate ? rx.startDate : fromDate;
+      const rxEnd = rx.endDate && rx.endDate < effectiveNow ? rx.endDate : effectiveNow;
+      if (rxStart > rxEnd) continue;
+
+      const dayCursor = new Date(rxStart);
+      dayCursor.setHours(0, 0, 0, 0);
+      const endDay = new Date(rxEnd);
+      endDay.setHours(0, 0, 0, 0);
+
+      let daysSafety = 0;
+      while (dayCursor <= endDay && daysSafety < 366) {
+        const times = rx.scheduledTimes.length > 0 ? rx.scheduledTimes : ['09:00'];
+        for (const t of times) {
+          const [hhStr, mmStr] = t.split(':');
+          const hh = Number.parseInt(hhStr ?? '9', 10);
+          const mm = Number.parseInt(mmStr ?? '0', 10);
+          const slotTime = new Date(dayCursor);
+          slotTime.setHours(Number.isNaN(hh) ? 9 : hh, Number.isNaN(mm) ? 0 : mm, 0, 0);
+          if (slotTime >= rxStart && slotTime <= rxEnd) {
+            plannedDueCount += 1;
+          }
+        }
+        dayCursor.setDate(dayCursor.getDate() + 1);
+        daysSafety += 1;
+      }
+    }
+
     const doneExecutions = executions.filter(
       (e) => e.status === ExecutionStatus.DONE,
     ).length;
+    const totalExecutions = Math.max(plannedDueCount, doneExecutions);
     const prescriptionExecutionRate =
       totalExecutions > 0
-        ? Math.round((doneExecutions / totalExecutions) * 100)
+        ? Math.min(100, Math.round((doneExecutions / totalExecutions) * 100))
         : 100;
 
     let bedDayRevenue = 0;
@@ -205,6 +252,9 @@ export class ReportsService {
       );
       return acc;
     }, {});
+    const writeOffsTotal = Number(
+      writeOffs.reduce((acc, w) => acc + Number(w.totalPrice), 0).toFixed(2),
+    );
 
     return {
       period: {
@@ -234,6 +284,7 @@ export class ReportsService {
         servicesRevenue: Number(servicesRevenue.toFixed(2)),
         proceduresRevenue: Number(proceduresRevenue.toFixed(2)),
         materialsRevenue: Number(materialsRevenue.toFixed(2)),
+        writeOffsTotal,
         totalRevenue,
         averageRevenuePerCase,
         costStructure,

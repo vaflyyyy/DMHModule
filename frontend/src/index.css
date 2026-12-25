@@ -870,3 +870,42 @@ table.data-table tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .sidebar,
+  .topbar,
+  .sidebar-overlay,
+  .no-print,
+  .btn {
+    display: none !important;
+  }
+  .main-area {
+    margin-left: 0 !important;
+  }
+  .workspace {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .card,
+  .kpi-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  table.data-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .report-chart-bar,
+  .progress-fill {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

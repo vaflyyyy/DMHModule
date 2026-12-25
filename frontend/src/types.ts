@@ -441,6 +441,7 @@ export interface ReportsOverview {
     servicesRevenue: number;
     proceduresRevenue: number;
     materialsRevenue: number;
+    writeOffsTotal?: number;
     totalRevenue: number;
     averageRevenuePerCase: number;
     costStructure: Record<string, number>;

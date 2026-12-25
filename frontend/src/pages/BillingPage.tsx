@@ -115,6 +115,11 @@ export function BillingPage() {
         <StatusBadge label="Синхронизация с внешним DCH: ожидание API" tone="neutral" />
       </div>
 
+      <div className="notice notice-warning">
+        Используются <strong>демонстрационные тарифы (₸)</strong>. Окончательный
+        прайс-лист и тарифы койко-дня подлежат согласованию с ТОО «Digital Clinic Hub».
+      </div>
+
       {error && <div className="notice notice-danger">{error}</div>}
 
       <div className="two-col">
@@ -285,7 +290,12 @@ export function BillingPage() {
 
       <div className="card">
         <div className="card-header">
-          <h2 className="card-title">Журнал фактических списаний ({writeOffs.length})</h2>
+          <h2 className="card-title">
+            Журнал фактических списаний ({writeOffs.length})
+          </h2>
+          <span className="tabular" style={{ fontSize: 13, fontWeight: 600 }}>
+            Итого списано: {formatMoney(writeOffs.reduce((acc, w) => acc + Number(w.totalPrice), 0))}
+          </span>
         </div>
         <div className="table-wrap">
           {writeOffs.length === 0 ? (

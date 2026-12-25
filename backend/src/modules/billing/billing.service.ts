@@ -211,54 +211,69 @@ export class BillingService {
       .toString()
       .slice(-6)}`;
 
-    const invoice = await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${admissionId}`}))`;
+    let invoice: Awaited<ReturnType<typeof this.prisma.invoice.create>>;
+    try {
+      invoice = await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${admissionId}`}))`;
 
-      const existingInvoice = await tx.invoice.findFirst({
-        where: {
-          admissionId,
-          status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.PAID] },
-        },
-        select: { id: true, invoiceNumber: true, status: true },
-      });
+        const existingInvoice = await tx.invoice.findFirst({
+          where: {
+            admissionId,
+            status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.PAID] },
+          },
+          select: { id: true, invoiceNumber: true, status: true },
+        });
 
-      if (existingInvoice) {
-        throw new ConflictException(
-          `Счёт по данной госпитализации уже сформирован (${existingInvoice.invoiceNumber}, статус: ${existingInvoice.status}).`,
-        );
-      }
+        if (existingInvoice) {
+          throw new ConflictException(
+            `Счёт по данной госпитализации уже сформирован (${existingInvoice.invoiceNumber}, статус: ${existingInvoice.status}).`,
+          );
+        }
 
-      return tx.invoice.create({
-        data: {
-          invoiceNumber,
-          admissionId,
-          bedDaysCount,
-          bedDayAmount,
-          servicesAmount,
-          proceduresAmount,
-          materialsAmount,
-          totalAmount,
-          status: InvoiceStatus.ISSUED,
-        },
-        include: {
-          admission: {
-            select: {
-              id: true,
-              admissionNumber: true,
-              patient: {
-                select: {
-                  id: true,
-                  medicalCardNo: true,
-                  lastName: true,
-                  firstName: true,
-                  middleName: true,
+        return tx.invoice.create({
+          data: {
+            invoiceNumber,
+            admissionId,
+            bedDaysCount,
+            bedDayAmount,
+            servicesAmount,
+            proceduresAmount,
+            materialsAmount,
+            totalAmount,
+            status: InvoiceStatus.ISSUED,
+          },
+          include: {
+            admission: {
+              select: {
+                id: true,
+                admissionNumber: true,
+                patient: {
+                  select: {
+                    id: true,
+                    medicalCardNo: true,
+                    lastName: true,
+                    firstName: true,
+                    middleName: true,
+                  },
                 },
               },
             },
           },
-        },
+        });
       });
-    });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: string }).code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Счёт по данной госпитализации уже сформирован. Повторное выставление запрещено.',
+        );
+      }
+      throw error;
+    }
 
     await this.auditService.record({
       actorId,

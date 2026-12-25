@@ -187,14 +187,15 @@ export function AdmissionsPage() {
                 </select>
               </div>
               <div className="form-field">
-                <label htmlFor="adm-doctor">Лечащий врач</label>
+                <label htmlFor="adm-doctor">Лечащий врач *</label>
                 <select
                   id="adm-doctor"
                   className="select"
+                  required
                   value={attendingDoctorId}
                   onChange={(e) => setAttendingDoctorId(e.target.value)}
                 >
-                  <option value="">Не назначен</option>
+                  <option value="">Выберите лечащего врача...</option>
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.fullName}{d.position ? ` (${d.position})` : ''}
@@ -203,14 +204,15 @@ export function AdmissionsPage() {
                 </select>
               </div>
               <div className="form-field">
-                <label htmlFor="adm-nurse">Палатная медсестра</label>
+                <label htmlFor="adm-nurse">Палатная медсестра *</label>
                 <select
                   id="adm-nurse"
                   className="select"
+                  required
                   value={attendingNurseId}
                   onChange={(e) => setAttendingNurseId(e.target.value)}
                 >
-                  <option value="">Не назначена</option>
+                  <option value="">Выберите палатную медсестру...</option>
                   {nurses.map((n) => (
                     <option key={n.id} value={n.id}>
                       {n.fullName}{n.position ? ` (${n.position})` : ''}
@@ -238,17 +240,19 @@ export function AdmissionsPage() {
                 />
               </div>
               <div className="form-field">
-                <label htmlFor="adm-mkb">Код МКБ-10</label>
+                <label htmlFor="adm-mkb">Код МКБ-10 (латиница)</label>
                 <input
                   id="adm-mkb"
                   className="input"
+                  pattern="^[A-Z]\d{2}(\.\d{1,2})?$"
+                  title="Латинская буква и цифры, например J06.9 или I10"
                   value={diagnosisCode}
-                  onChange={(e) => setDiagnosisCode(e.target.value)}
-                  placeholder="Например, Z00.0"
+                  onChange={(e) => setDiagnosisCode(e.target.value.toUpperCase())}
+                  placeholder="Например, J06.9"
                 />
               </div>
               <div className="form-field">
-                <label htmlFor="adm-rate">Ставка койко-дня (₽)</label>
+                <label htmlFor="adm-rate">Ставка койко-дня (₸)</label>
                 <input
                   id="adm-rate"
                   className="input"

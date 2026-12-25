@@ -34,7 +34,7 @@ export function PatientsPage() {
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [birthDate, setBirthDate] = useState('1990-01-01');
-  const [gender, setGender] = useState<Gender>('MALE');
+  const [gender, setGender] = useState<Gender | ''>('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
@@ -70,6 +70,10 @@ export function PatientsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!gender) {
+      setError('Пожалуйста, выберите пол пациента.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -100,6 +104,8 @@ export function PatientsPage() {
       setLastName('');
       setFirstName('');
       setMiddleName('');
+      setBirthDate('1990-01-01');
+      setGender('');
       setPhone('');
       setEmail('');
       setAddress('');
@@ -180,7 +186,8 @@ export function PatientsPage() {
                 </div>
                 <div className="form-field">
                   <label htmlFor="p-gender">Пол *</label>
-                  <select id="p-gender" className="select" value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
+                  <select id="p-gender" className="select" required value={gender} onChange={(e) => setGender(e.target.value as Gender | '')}>
+                    <option value="">Выберите пол...</option>
                     <option value="MALE">Мужской</option>
                     <option value="FEMALE">Женский</option>
                     <option value="OTHER">Другой</option>

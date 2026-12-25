@@ -11,11 +11,15 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+
+const TEXT_WITH_LETTERS_REGEX =
+  /^(?=.*[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]).+$/;
 
 export class CreatePrescriptionDto {
   @IsUUID()
@@ -25,13 +29,20 @@ export class CreatePrescriptionDto {
   type: PrescriptionType;
 
   @IsString()
-  @MinLength(2)
+  @MinLength(2, { message: 'Наименование назначения должно быть не короче 2 символов.' })
   @MaxLength(200)
+  @Matches(TEXT_WITH_LETTERS_REGEX, {
+    message: 'Наименование назначения должно содержать буквы.',
+  })
   name: string;
 
   @IsOptional()
   @IsString()
+  @MinLength(2, { message: 'Дозировка должна быть не короче 2 символов.' })
   @MaxLength(120)
+  @Matches(TEXT_WITH_LETTERS_REGEX, {
+    message: 'Дозировка должна содержать единицы измерения или текст (например, 200 мл).',
+  })
   dosage?: string;
 
   @IsOptional()
@@ -70,11 +81,18 @@ export class UpdatePrescriptionDto {
   @IsString()
   @MinLength(2)
   @MaxLength(200)
+  @Matches(TEXT_WITH_LETTERS_REGEX, {
+    message: 'Наименование назначения должно содержать буквы.',
+  })
   name?: string;
 
   @IsOptional()
   @IsString()
+  @MinLength(2)
   @MaxLength(120)
+  @Matches(TEXT_WITH_LETTERS_REGEX, {
+    message: 'Дозировка должна содержать единицы измерения или текст.',
+  })
   dosage?: string;
 
   @IsOptional()

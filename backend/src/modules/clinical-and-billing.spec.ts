@@ -1,4 +1,6 @@
-import { computeBedDays } from './billing/billing.service';
+import { ConflictException } from '@nestjs/common';
+import { InvoiceStatus } from '@prisma/client';
+import { BillingService, computeBedDays } from './billing/billing.service';
 import { evaluateVitalAlerts } from './observations/observations.service';
 
 describe('Clinical observation thresholds', () => {
@@ -58,5 +60,66 @@ describe('Billing bed-days calculation', () => {
       custom,
     );
     expect(alerts.length).toBe(2);
+  });
+
+  it('prevents duplicate ISSUED/PAID invoices on concurrent requests and allows re-issue after CANCELLED', async () => {
+    const invoicesStore: Array<{ id: string; status: InvoiceStatus; invoiceNumber: string }> = [];
+    let lockBusy = false;
+
+    const prisma = {
+      admission: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'adm-1',
+          admittedAt: new Date('2026-12-24T09:00:00Z'),
+          dischargedAt: new Date('2026-12-24T15:00:00Z'),
+          bedDailyRate: 3500,
+          materialWriteOffs: [],
+        }),
+      },
+      $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
+        while (lockBusy) {
+          await new Promise((r) => setTimeout(r, 5));
+        }
+        lockBusy = true;
+        try {
+          const tx = {
+            $executeRaw: jest.fn().mockResolvedValue(1),
+            invoice: {
+              findFirst: jest.fn().mockImplementation(async ({ where }: { where: { status: { in: InvoiceStatus[] } } }) =>
+                invoicesStore.find((inv) => where.status.in.includes(inv.status)) ?? null,
+              ),
+              create: jest.fn().mockImplementation(async ({ data }: { data: { invoiceNumber: string; status: InvoiceStatus } }) => {
+                const created = { id: `inv-${invoicesStore.length + 1}`, ...data };
+                invoicesStore.push(created);
+                return created;
+              }),
+            },
+          };
+          return await cb(tx);
+        } finally {
+          lockBusy = false;
+        }
+      }),
+    };
+
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const service = new BillingService(prisma as never, audit as never);
+
+    // Two concurrent requests -> strictly 1 fulfilled and 1 ConflictException
+    const results = await Promise.allSettled([
+      service.calculateAndIssueInvoice('adm-1', 'u-1', 'r@dch.local'),
+      service.calculateAndIssueInvoice('adm-1', 'u-1', 'r@dch.local'),
+    ]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled.length).toBe(1);
+    expect(rejected.length).toBe(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(ConflictException);
+
+    // Cancel existing invoice and re-issue -> succeeds
+    invoicesStore[0].status = InvoiceStatus.CANCELLED;
+    const reissued = await service.calculateAndIssueInvoice('adm-1', 'u-1', 'r@dch.local');
+    expect(reissued.status).toBe(InvoiceStatus.ISSUED);
+    expect(invoicesStore.length).toBe(2);
   });
 });

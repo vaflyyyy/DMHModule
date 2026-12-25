@@ -137,6 +137,12 @@ export class DischargeService {
       `Лечащий врач: ${admission.attendingDoctor?.fullName ?? 'Не назначен'}`,
     );
     doc.text(`Дата формирования документа: ${new Date().toLocaleString('ru-RU')}`);
+    doc.moveDown(0.5);
+    doc
+      .fontSize(9)
+      .text(
+        'Примечание: расчётные тарифы стационара (₸) являются демонстрационными и подлежат согласованию с МИС Digital Clinic Hub.',
+      );
 
     doc.end();
     const buffer = await bufferPromise;

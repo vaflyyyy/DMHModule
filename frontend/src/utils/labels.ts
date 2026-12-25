@@ -95,7 +95,7 @@ export const SHIFT_TYPE_LABELS: Record<ShiftType, string> = {
 
 export function formatMoney(value: string | number | null | undefined): string {
   const num = Number(value ?? 0);
-  return `${num.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽`;
+  return `${num.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₸`;
 }
 
 export function formatDate(value?: string | null): string {

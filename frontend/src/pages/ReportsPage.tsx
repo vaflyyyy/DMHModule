@@ -69,13 +69,18 @@ export function ReportsPage() {
             финансовые показатели по данным PostgreSQL.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
+        <button type="button" className="btn btn-secondary no-print" onClick={() => window.print()}>
           <Printer size={15} />
           <span>Печать</span>
         </button>
       </div>
 
-      <div className="card">
+      <div className="notice notice-warning no-print">
+        Финансовые показатели рассчитаны по <strong>демонстрационным тарифам (₸)</strong> и
+        не являются утверждённым прайсом МИС Digital Clinic Hub.
+      </div>
+
+      <div className="card no-print">
         <div className="card-body">
           <div className="toolbar" style={{ gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -148,7 +153,7 @@ export function ReportsPage() {
           <span className="kpi-label">Исполнение назначений</span>
           <span className="kpi-value">{data ? `${data.clinical.prescriptionExecutionRate}%` : '—'}</span>
           <span className="kpi-meta">
-            {data ? `${data.clinical.doneExecutions} из ${data.clinical.totalExecutions} отметок` : '—'}
+            {data ? `${data.clinical.doneExecutions} из ${data.clinical.totalExecutions} плановых слотов` : '—'}
           </span>
         </div>
         <div className="kpi-card">
@@ -217,7 +222,11 @@ export function ReportsPage() {
                   <td className="tabular">{data ? formatMoney(data.financial.proceduresRevenue) : '—'}</td>
                 </tr>
                 <tr>
-                  <td>Препараты и расходники</td>
+                  <td>Все списания по журналу (включая услуги и процедуры)</td>
+                  <td className="tabular">{data ? formatMoney(data.financial.writeOffsTotal ?? data.financial.materialsRevenue) : '—'}</td>
+                </tr>
+                <tr>
+                  <td>Препараты и расходники (в активных счетах)</td>
                   <td className="tabular">{data ? formatMoney(data.financial.materialsRevenue) : '—'}</td>
                 </tr>
               </tbody>
@@ -250,6 +259,7 @@ export function ReportsPage() {
                 >
                   <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{d.admissionsCount}</span>
                   <div
+                    className="report-chart-bar"
                     style={{
                       width: '100%',
                       maxWidth: 28,
