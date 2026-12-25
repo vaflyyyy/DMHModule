@@ -1,0 +1,500 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum PatientStatus {
+  ACTIVE
+  IN_TREATMENT
+  DISCHARGED
+  ARCHIVED
+}
+
+enum BedStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  CLEANING
+  MAINTENANCE
+}
+
+enum BedType {
+  STANDARD
+  INFUSION
+  OBSERVATION
+  INTENSIVE
+}
+
+enum WardGenderPolicy {
+  MIXED
+  MALE
+  FEMALE
+}
+
+enum AdmissionStatus {
+  PLANNED
+  ACTIVE
+  DISCHARGED
+  CANCELLED
+}
+
+enum PrescriptionType {
+  MEDICATION
+  INFUSION
+  PROCEDURE
+}
+
+enum PrescriptionStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ExecutionStatus {
+  DONE
+  SKIPPED
+  MISSED
+}
+
+enum CatalogCategory {
+  BED_DAY
+  SERVICE
+  PROCEDURE
+  MEDICATION
+  CONSUMABLE
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  CANCELLED
+}
+
+enum ShiftType {
+  DAY
+  EVENING
+  NIGHT
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  permissions String[] @default([])
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  fullName     String
+  passwordHash String
+  phone        String?
+  position     String?
+  isActive     Boolean   @default(true)
+  roleId       String
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  role                  Role                    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  admissions            Admission[]             @relation("AttendingDoctor")
+  nurseAdmissions       Admission[]             @relation("AttendingNurse")
+  bedTransfers          BedTransfer[]           @relation("TransferredBy")
+  prescribedItems       Prescription[]          @relation("PrescribedBy")
+  executedPrescriptions PrescriptionExecution[] @relation("ExecutedBy")
+  recordedObservations  Observation[]           @relation("RecordedBy")
+  materialWriteOffs     MaterialWriteOff[]      @relation("WrittenOffBy")
+  outgoingShifts        NurseShiftHandover[]    @relation("OutgoingNurse")
+  incomingShifts        NurseShiftHandover[]    @relation("IncomingNurse")
+  auditLogs             AuditLog[]
+
+  @@index([roleId])
+  @@index([isActive])
+  @@map("users")
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  floor       Int?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  wards       Ward[]
+  admissions  Admission[]
+  nurseShifts NurseShiftHandover[]
+
+  @@map("departments")
+}
+
+model Ward {
+  id           String           @id @default(uuid())
+  code         String
+  name         String
+  departmentId String
+  capacity     Int              @default(1)
+  genderPolicy WardGenderPolicy @default(MIXED)
+  isActive     Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  department Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  beds       Bed[]
+  admissions Admission[]
+
+  @@unique([departmentId, code])
+  @@index([departmentId])
+  @@map("wards")
+}
+
+model Bed {
+  id        String    @id @default(uuid())
+  code      String
+  wardId    String
+  bedType   BedType   @default(STANDARD)
+  status    BedStatus @default(AVAILABLE)
+  notes     String?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  ward          Ward          @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  admissions    Admission[]
+  transfersFrom BedTransfer[] @relation("FromBed")
+  transfersTo   BedTransfer[] @relation("ToBed")
+
+  @@unique([wardId, code])
+  @@index([wardId])
+  @@index([status])
+  @@map("beds")
+}
+
+model Patient {
+  id                    String        @id @default(uuid())
+  medicalCardNo         String        @unique
+  externalMisId         String?       @unique
+  nationalId            String?
+  lastName              String
+  firstName             String
+  middleName            String?
+  birthDate             DateTime
+  gender                Gender
+  phone                 String?
+  email                 String?
+  address               String?
+  occupation            String?
+  insuranceOrg          String?
+  insuranceNo           String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  heightCm              Int?
+  weightKg              Decimal?      @db.Decimal(5, 1)
+  bloodGroup            String?
+  allergies             String?
+  chronicConditions     String?
+  status                PatientStatus @default(ACTIVE)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  admissions Admission[]
+
+  @@index([lastName, firstName])
+  @@index([status])
+  @@map("patients")
+}
+
+model Admission {
+  id                 String          @id @default(uuid())
+  admissionNumber    String          @unique
+  patientId          String
+  departmentId       String
+  wardId             String
+  bedId              String
+  attendingDoctorId  String?
+  attendingNurseId   String?
+  referralNumber     String?
+  referralDoctor     String?
+  referralOrg        String?
+  diagnosisCode      String?
+  diagnosisText      String?
+  treatmentPlan      String?
+  status             AdmissionStatus @default(PLANNED)
+  admittedAt         DateTime        @default(now())
+  plannedDischargeAt DateTime?
+  dischargedAt       DateTime?
+  dischargeSummary   String?
+  recommendations    String?
+  bedDailyRate       Decimal         @default(3500) @db.Decimal(12, 2)
+  notes              String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  patient           Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  department        Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  ward              Ward               @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  bed               Bed                @relation(fields: [bedId], references: [id], onDelete: Restrict)
+  attendingDoctor   User?              @relation("AttendingDoctor", fields: [attendingDoctorId], references: [id], onDelete: SetNull)
+  attendingNurse    User?              @relation("AttendingNurse", fields: [attendingNurseId], references: [id], onDelete: SetNull)
+  bedTransfers      BedTransfer[]
+  prescriptions     Prescription[]
+  observations      Observation[]
+  materialWriteOffs MaterialWriteOff[]
+  invoices          Invoice[]
+
+  @@index([patientId])
+  @@index([departmentId])
+  @@index([wardId])
+  @@index([bedId])
+  @@index([status])
+  @@index([admittedAt])
+  @@map("admissions")
+}
+
+model BedTransfer {
+  id              String   @id @default(uuid())
+  admissionId     String
+  fromBedId       String
+  toBedId         String
+  reason          String?
+  transferredById String?
+  transferredAt   DateTime @default(now())
+
+  admission     Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  fromBed       Bed       @relation("FromBed", fields: [fromBedId], references: [id], onDelete: Restrict)
+  toBed         Bed       @relation("ToBed", fields: [toBedId], references: [id], onDelete: Restrict)
+  transferredBy User?     @relation("TransferredBy", fields: [transferredById], references: [id], onDelete: SetNull)
+
+  @@index([admissionId])
+  @@map("bed_transfers")
+}
+
+model Prescription {
+  id              String             @id @default(uuid())
+  admissionId     String
+  prescribedById  String?
+  type            PrescriptionType
+  name            String
+  dosage          String?
+  route           String?
+  frequencyPerDay Int                @default(1)
+  scheduledTimes  String[]           @default([])
+  startDate       DateTime           @default(now())
+  endDate         DateTime?
+  instructions    String?
+  status          PrescriptionStatus @default(ACTIVE)
+  executedAt      DateTime?
+  executedById    String?
+  executedByRole  String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  admission    Admission               @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  prescribedBy User?                   @relation("PrescribedBy", fields: [prescribedById], references: [id], onDelete: SetNull)
+  executions   PrescriptionExecution[]
+
+  @@index([admissionId])
+  @@index([status])
+  @@map("prescriptions")
+}
+
+model PrescriptionExecution {
+  id             String          @id @default(uuid())
+  prescriptionId String
+  executorId     String?
+  executorRole   String?
+  scheduledAt    DateTime?
+  executedAt     DateTime        @default(now())
+  status         ExecutionStatus @default(DONE)
+  notes          String?
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  executor     User?        @relation("ExecutedBy", fields: [executorId], references: [id], onDelete: SetNull)
+
+  @@index([prescriptionId])
+  @@index([executedAt])
+  @@map("prescription_executions")
+}
+
+model Observation {
+  id           String   @id @default(uuid())
+  admissionId  String
+  recordedById String?
+  recordedAt   DateTime @default(now())
+  temperature  Decimal? @db.Decimal(4, 1)
+  systolicBp   Int?
+  diastolicBp  Int?
+  heartRate    Int?
+  spo2         Int?
+  diuresisMl   Int?
+  notes        String?
+  hasAlert     Boolean  @default(false)
+  alertReasons String[] @default([])
+  createdAt    DateTime @default(now())
+
+  admission  Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  recordedBy User?     @relation("RecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([admissionId])
+  @@index([recordedAt])
+  @@index([hasAlert])
+  @@map("observations")
+}
+
+model DischargeTemplate {
+  id                      String   @id @default(uuid())
+  code                    String   @unique
+  title                   String
+  diagnosisCode           String?
+  summaryTemplate         String
+  recommendationsTemplate String
+  isActive                Boolean  @default(true)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@map("discharge_templates")
+}
+
+model ServiceCatalogItem {
+  id        String          @id @default(uuid())
+  code      String          @unique
+  name      String
+  category  CatalogCategory
+  unit      String          @default("шт")
+  unitPrice Decimal         @db.Decimal(12, 2)
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  writeOffs MaterialWriteOff[]
+
+  @@index([category])
+  @@map("service_catalog_items")
+}
+
+model MaterialWriteOff {
+  id             String   @id @default(uuid())
+  admissionId    String
+  catalogItemId  String?
+  itemName       String
+  category       CatalogCategory @default(CONSUMABLE)
+  quantity       Decimal  @db.Decimal(10, 2)
+  unit           String   @default("шт")
+  unitPrice      Decimal  @db.Decimal(12, 2)
+  totalPrice     Decimal  @db.Decimal(12, 2)
+  writtenOffById String?
+  writtenOffAt   DateTime @default(now())
+  notes          String?
+
+  admission    Admission           @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  catalogItem  ServiceCatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  writtenOffBy User?               @relation("WrittenOffBy", fields: [writtenOffById], references: [id], onDelete: SetNull)
+
+  @@index([admissionId])
+  @@index([writtenOffAt])
+  @@map("material_write_offs")
+}
+
+model Invoice {
+  id               String        @id @default(uuid())
+  invoiceNumber    String        @unique
+  admissionId      String
+  bedDaysCount     Int           @default(1)
+  bedDayAmount     Decimal       @db.Decimal(12, 2)
+  servicesAmount   Decimal       @default(0) @db.Decimal(12, 2)
+  proceduresAmount Decimal       @default(0) @db.Decimal(12, 2)
+  materialsAmount  Decimal       @default(0) @db.Decimal(12, 2)
+  totalAmount      Decimal       @db.Decimal(12, 2)
+  status           InvoiceStatus @default(ISSUED)
+  issuedAt         DateTime      @default(now())
+  paidAt           DateTime?
+  notes            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@index([admissionId])
+  @@index([status])
+  @@map("invoices")
+}
+
+model NurseShiftHandover {
+  id                        String    @id @default(uuid())
+  departmentId              String
+  shiftDate                 DateTime  @default(now())
+  shiftType                 ShiftType
+  outgoingNurseId           String?
+  incomingNurseId           String?
+  pendingPrescriptionsCount Int       @default(0)
+  patientNotes              String?
+  handoverSummary           String
+  acceptedAt                DateTime?
+  createdAt                 DateTime  @default(now())
+
+  department    Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  outgoingNurse User?      @relation("OutgoingNurse", fields: [outgoingNurseId], references: [id], onDelete: SetNull)
+  incomingNurse User?      @relation("IncomingNurse", fields: [incomingNurseId], references: [id], onDelete: SetNull)
+
+  @@index([departmentId])
+  @@index([shiftDate])
+  @@map("nurse_shift_handovers")
+}
+
+model VitalAlertSettings {
+  id          String   @id @default("default")
+  tempHigh    Decimal  @default(38.0) @db.Decimal(4, 1)
+  tempLow     Decimal  @default(35.4) @db.Decimal(4, 1)
+  sbpHigh     Int      @default(160)
+  sbpLow      Int      @default(89)
+  dbpHigh     Int      @default(100)
+  hrHigh      Int      @default(115)
+  hrLow       Int      @default(49)
+  spo2Low     Int      @default(93)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("vital_alert_settings")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
